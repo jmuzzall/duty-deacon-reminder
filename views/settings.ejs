@@ -1,0 +1,173 @@
+<% const title = 'Settings' %>
+<%- include('partials/header') %>
+<%- include('partials/nav') %>
+
+<div class="container mt-4">
+  <h2 class="mb-4"><i class="bi bi-gear"></i> Settings</h2>
+
+  <% if (success) { %>
+    <div class="alert alert-success alert-dismissible fade show">
+      <i class="bi bi-check-circle me-1"></i><%= success %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <% } %>
+  <% if (error) { %>
+    <div class="alert alert-danger alert-dismissible fade show">
+      <i class="bi bi-exclamation-triangle me-1"></i><%= error %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <% } %>
+
+  <div class="row g-4">
+
+    <!-- Sending Control -->
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-toggle-on"></i> Automated Sending</span>
+          <form method="POST" action="/admin/toggle-sending">
+            <button type="submit" class="btn btn-sm <%= settings.sending_enabled ? 'btn-danger' : 'btn-success' %>">
+              <i class="bi bi-<%= settings.sending_enabled ? 'pause' : 'play' %>-fill me-1"></i>
+              <%= settings.sending_enabled ? 'Pause Sending' : 'Enable Sending' %>
+            </button>
+          </form>
+        </div>
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-2">
+            <% if (settings.sending_enabled) { %>
+              <span class="badge bg-success fs-6"><i class="bi bi-check-circle me-1"></i>ACTIVE</span>
+              <span class="text-muted">Reminders will be sent automatically on the configured schedule.</span>
+            <% } else { %>
+              <span class="badge bg-danger fs-6"><i class="bi bi-pause-circle me-1"></i>PAUSED</span>
+              <span class="text-muted">Automated reminders are currently disabled.</span>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Email Template -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-bold">
+          <i class="bi bi-envelope-paper"></i> Email Template
+        </div>
+        <div class="card-body">
+          <form method="POST" action="/admin/settings">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Email Subject</label>
+              <input type="text" class="form-control" name="email_subject"
+                value="<%= settings.email_subject || '' %>" placeholder="Duty Deacon Reminder">
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Email Body</label>
+              <div class="alert alert-light border mb-2 small">
+                Each email automatically begins with:<br>
+                <em class="text-muted">"Dear <strong>[Deacon 1]</strong> and <strong>[Deacon 2]</strong>,<br>
+                You are scheduled to serve as Duty Deacon on <strong>[Service Date]</strong>."</em><br><br>
+                Enter the rest of the message below:
+              </div>
+              <textarea class="form-control" name="email_body" rows="8"
+                placeholder="Enter the message body that follows the opening..."
+              ><%= settings.email_body || '' %></textarea>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">CC Addresses</label>
+              <input type="text" class="form-control" name="cc_emails"
+                value="<%= settings.cc_emails || '' %>"
+                placeholder="email1@example.com,email2@example.com">
+              <div class="form-text">Comma-separated email addresses to CC on every reminder.</div>
+            </div>
+
+            <hr>
+            <h6 class="fw-bold"><i class="bi bi-clock me-1"></i>Reminder Schedule</h6>
+            <p class="text-muted small">The reminder goes out on the configured day/time for the upcoming Sunday's service.</p>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Send On</label>
+                <select class="form-select" name="reminder_day">
+                  <% const days = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday']; %>
+                  <% for (const d of days) { %>
+                    <option value="<%= d %>" <%= settings.reminder_day === d ? 'selected' : '' %>>
+                      <%= d.charAt(0).toUpperCase() + d.slice(1) %>
+                    </option>
+                  <% } %>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">At Hour (Eastern Time)</label>
+                <select class="form-select" name="reminder_hour">
+                  <% for (let h = 0; h < 24; h++) { %>
+                    <%
+                      let label;
+                      if (h === 0) label = '12:00 AM';
+                      else if (h < 12) label = h + ':00 AM';
+                      else if (h === 12) label = '12:00 PM';
+                      else label = (h - 12) + ':00 PM';
+                    %>
+                    <option value="<%= h %>" <%= settings.reminder_hour == h ? 'selected' : '' %>><%= label %></option>
+                  <% } %>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary mt-4">
+              <i class="bi bi-check-lg me-1"></i>Save Settings
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column -->
+    <div class="col-lg-4">
+      <!-- Test Email -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white fw-bold">
+          <i class="bi bi-send"></i> Send Test Email
+        </div>
+        <div class="card-body">
+          <p class="text-muted small">Send a test reminder to verify the email template and delivery are working.</p>
+          <form method="POST" action="/admin/test-email">
+            <div class="mb-3">
+              <label class="form-label">Recipient Email</label>
+              <input type="email" class="form-control" name="test_email" placeholder="your@email.com" required>
+            </div>
+            <button type="submit" class="btn btn-gold w-100">
+              <i class="bi bi-send me-1"></i>Send Test
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Change Password -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-bold">
+          <i class="bi bi-key"></i> Change Password
+        </div>
+        <div class="card-body">
+          <form method="POST" action="/admin/change-password">
+            <div class="mb-3">
+              <label class="form-label">Current Password</label>
+              <input type="password" class="form-control" name="current_password" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">New Password</label>
+              <input type="password" class="form-control" name="new_password" required minlength="6"
+                placeholder="At least 6 characters">
+            </div>
+            <button type="submit" class="btn btn-warning w-100">
+              <i class="bi bi-key me-1"></i>Change Password
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<%- include('partials/footer') %>

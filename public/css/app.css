@@ -1,0 +1,102 @@
+:root {
+  --mp-navy:   #1B3A5C;
+  --mp-navy-d: #122840;
+  --mp-gold:   #C5963A;
+  --mp-gold-d: #A87B2A;
+  --mp-cream:  #F7F4EE;
+  --mp-text:   #2D3748;
+}
+
+body {
+  font-family: 'Open Sans', sans-serif;
+  color: var(--mp-text);
+  background-color: var(--mp-cream);
+}
+
+h1, h2, h3, h4, h5, .navbar-brand {
+  font-family: 'Merriweather', serif;
+}
+
+.navbar {
+  background-color: var(--mp-navy) !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+}
+
+.navbar .nav-link {
+  opacity: 0.82;
+  transition: opacity 0.2s, color 0.2s;
+}
+
+.navbar .nav-link:hover {
+  opacity: 1;
+  color: var(--mp-gold) !important;
+}
+
+.navbar .nav-link.active {
+  color: var(--mp-gold) !important;
+  opacity: 1;
+}
+
+.btn-primary {
+  background-color: var(--mp-navy);
+  border-color: var(--mp-navy);
+}
+
+.btn-primary:hover, .btn-primary:focus {
+  background-color: var(--mp-navy-d);
+  border-color: var(--mp-navy-d);
+}
+
+.btn-outline-primary {
+  color: var(--mp-navy);
+  border-color: var(--mp-navy);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--mp-navy);
+  border-color: var(--mp-navy);
+  color: #fff;
+}
+
+.btn-gold {
+  background-color: var(--mp-gold);
+  border-color: var(--mp-gold);
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-radius: 6px;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-gold:hover, .btn-gold:focus {
+  background-color: var(--mp-gold-d);
+  border-color: var(--mp-gold-d);
+  color: #fff;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: var(--mp-gold);
+  box-shadow: 0 0 0 0.2rem rgba(197,150,58,0.22);
+}
+
+.card {
+  border-radius: 10px;
+}
+
+.card-header.bg-white {
+  border-bottom: 2px solid var(--mp-cream);
+}
+
+.alert {
+  border-radius: 10px;
+}
+
+.badge {
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .table-responsive {
+    font-size: 0.85rem;
+  }
+}

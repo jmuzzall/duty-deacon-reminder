@@ -1,0 +1,84 @@
+const nodemailer = require('nodemailer');
+
+let transporter = null;
+
+function getTransporter() {
+  if (!transporter) {
+    if (process.env.SMTP_HOST && process.env.SMTP_PASS && process.env.SMTP_PASS !== 'your-gmail-app-password') {
+      transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: parseInt(process.env.SMTP_PORT || '587', 10),
+        secure: false,
+        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+      });
+    } else {
+      transporter = {
+        sendMail: async (options) => {
+          console.log('\n====== EMAIL (dev mode — not actually sent) ======');
+          console.log(`To:      ${options.to}`);
+          console.log(`CC:      ${options.cc || 'none'}`);
+          console.log(`Subject: ${options.subject}`);
+          console.log(`Body:\n${options.text}`);
+          console.log('==================================================\n');
+          return { messageId: 'dev-' + Date.now() };
+        }
+      };
+      console.log('SMTP not configured — emails will be logged to console.');
+    }
+  }
+  return transporter;
+}
+
+function formatServiceDate(dateStr) {
+  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+}
+
+async function sendDeaconReminder(toEmails, ccEmails, subject, deacon1Name, deacon2Name, serviceDate, bodyText) {
+  const transport = getTransporter();
+  const formattedDate = formatServiceDate(serviceDate);
+
+  const textContent = [
+    `Dear ${deacon1Name} and ${deacon2Name},`,
+    '',
+    `You are scheduled to serve as Duty Deacon on ${formattedDate}.`,
+    '',
+    bodyText
+  ].join('\n');
+
+  const bodyHtml = bodyText
+    .split('\n')
+    .map(line => line.trim() ? `<p style="margin:0 0 12px 0;">${line}</p>` : '')
+    .join('');
+
+  const htmlContent = `
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+      <div style="background:#1B3A5C;padding:20px 24px;border-radius:6px 6px 0 0;">
+        <h2 style="color:#fff;margin:0;font-size:20px;">Duty Deacon Reminder</h2>
+      </div>
+      <div style="padding:24px;border:1px solid #dee2e6;border-top:none;border-radius:0 0 6px 6px;">
+        <p>Dear <strong>${deacon1Name}</strong> and <strong>${deacon2Name}</strong>,</p>
+        <div style="background:#f0f4f8;border-left:4px solid #C5963A;padding:14px 18px;margin:20px 0;border-radius:0 6px 6px 0;">
+          You are scheduled to serve as Duty Deacon on <strong>${formattedDate}</strong>.
+        </div>
+        ${bodyHtml}
+        <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
+        <p style="color:#7f8c8d;font-size:13px;">
+          McLean Presbyterian Church
+        </p>
+      </div>
+    </div>
+  `;
+
+  await transport.sendMail({
+    from: `"McLean Presbyterian Church" <${process.env.SMTP_USER || 'noreply@localhost'}>`,
+    to: toEmails.join(', '),
+    cc: ccEmails.length > 0 ? ccEmails.join(', ') : undefined,
+    subject,
+    text: textContent,
+    html: htmlContent
+  });
+}
+
+module.exports = { sendDeaconReminder };
