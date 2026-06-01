@@ -158,7 +158,8 @@ router.post('/test-email', requireAdmin, async (req, res) => {
       'Test Deacon 1',
       'Test Deacon 2',
       new Date().toISOString().split('T')[0],
-      settings.email_body || ''
+      settings.email_body || '',
+      { deacon1Name: 'Next Week Deacon 1', deacon2Name: 'Next Week Deacon 2' }
     );
     res.redirect('/admin/settings?success=Test email sent to ' + test_email);
   } catch (err) {
