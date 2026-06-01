@@ -52,9 +52,32 @@ async function checkAndSendReminders() {
 
   if (!entry) return;
 
+  // Look up next week's deacons (the Sunday after this one)
+  const nextSunday = new Date(upcomingSunday);
+  nextSunday.setDate(nextSunday.getDate() + 7);
+  const nextSundayStr = formatDateISO(nextSunday);
+
+  const nextWeekEntry = db.queryOne(`
+    SELECT d1.name as deacon1_name, d1.email as deacon1_email,
+           d2.name as deacon2_name, d2.email as deacon2_email
+    FROM schedule s
+    JOIN deacons d1 ON s.deacon1_id = d1.id
+    JOIN deacons d2 ON s.deacon2_id = d2.id
+    WHERE s.service_date = ?
+  `, [nextSundayStr]);
+
   const ccList = settings.cc_emails
     ? settings.cc_emails.split(',').map(e => e.trim()).filter(Boolean)
     : [];
+
+  // CC next week's deacons so they get a heads-up
+  if (nextWeekEntry) {
+    ccList.push(nextWeekEntry.deacon1_email, nextWeekEntry.deacon2_email);
+  }
+
+  const nextWeek = nextWeekEntry
+    ? { deacon1Name: nextWeekEntry.deacon1_name, deacon2Name: nextWeekEntry.deacon2_name }
+    : null;
 
   try {
     await mailer.sendDeaconReminder(
@@ -64,14 +87,18 @@ async function checkAndSendReminders() {
       entry.deacon1_name,
       entry.deacon2_name,
       entry.service_date,
-      settings.email_body || ''
+      settings.email_body || '',
+      nextWeek
     );
 
     db.run('UPDATE schedule SET reminder_sent = 1 WHERE id = ?', [entry.id]);
+    const allRecipients = [entry.deacon1_email, entry.deacon2_email];
+    if (nextWeekEntry) allRecipients.push(nextWeekEntry.deacon1_email, nextWeekEntry.deacon2_email);
     db.run('INSERT INTO reminder_log (schedule_id, recipient_emails) VALUES (?, ?)',
-      [entry.id, `${entry.deacon1_email}, ${entry.deacon2_email}`]);
+      [entry.id, allRecipients.join(', ')]);
 
-    console.log(`[Reminder] Sent for ${sundayStr} -> ${entry.deacon1_name}, ${entry.deacon2_name}`);
+    console.log(`[Reminder] Sent for ${sundayStr} -> ${entry.deacon1_name}, ${entry.deacon2_name}` +
+      (nextWeek ? ` (next week CC: ${nextWeek.deacon1Name}, ${nextWeek.deacon2Name})` : ''));
   } catch (err) {
     console.error(`[Reminder] Failed for ${sundayStr}:`, err.message);
   }

@@ -35,17 +35,26 @@ function formatServiceDate(dateStr) {
   });
 }
 
-async function sendDeaconReminder(toEmails, ccEmails, subject, deacon1Name, deacon2Name, serviceDate, bodyText) {
+async function sendDeaconReminder(toEmails, ccEmails, subject, deacon1Name, deacon2Name, serviceDate, bodyText, nextWeek) {
   const transport = getTransporter();
   const formattedDate = formatServiceDate(serviceDate);
+
+  const nextWeekLine = nextWeek
+    ? `Next week, ${nextWeek.deacon1Name} and ${nextWeek.deacon2Name} are scheduled to serve.`
+    : '';
 
   const textContent = [
     `Dear ${deacon1Name} and ${deacon2Name},`,
     '',
-    `You are scheduled to serve as Duty Deacon on ${formattedDate}.`,
+    `You are scheduled to serve on ${formattedDate}.`,
     '',
+    ...(nextWeekLine ? [nextWeekLine, ''] : []),
     bodyText
   ].join('\n');
+
+  const nextWeekHtml = nextWeek
+    ? `<p style="margin:12px 0;">Next week, <strong>${nextWeek.deacon1Name}</strong> and <strong>${nextWeek.deacon2Name}</strong> are scheduled to serve.</p>`
+    : '';
 
   const bodyHtml = bodyText
     .split('\n')
@@ -60,8 +69,9 @@ async function sendDeaconReminder(toEmails, ccEmails, subject, deacon1Name, deac
       <div style="padding:24px;border:1px solid #dee2e6;border-top:none;border-radius:0 0 6px 6px;">
         <p>Dear <strong>${deacon1Name}</strong> and <strong>${deacon2Name}</strong>,</p>
         <div style="background:#f0f4f8;border-left:4px solid #C5963A;padding:14px 18px;margin:20px 0;border-radius:0 6px 6px 0;">
-          You are scheduled to serve as Duty Deacon on <strong>${formattedDate}</strong>.
+          You are scheduled to serve on <strong>${formattedDate}</strong>.
         </div>
+        ${nextWeekHtml}
         ${bodyHtml}
         <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
         <p style="color:#7f8c8d;font-size:13px;">
