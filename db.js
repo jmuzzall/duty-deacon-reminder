@@ -87,6 +87,17 @@ async function initialize() {
     FOREIGN KEY (deacon2_id) REFERENCES deacons(id)
   )`);
 
+  db.run(`CREATE TABLE IF NOT EXISTS admin_invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    token TEXT UNIQUE NOT NULL,
+    expires_at TEXT NOT NULL,
+    used INTEGER DEFAULT 0,
+    invited_by INTEGER,
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (invited_by) REFERENCES admins(id)
+  )`);
+
   db.run(`CREATE TABLE IF NOT EXISTS reminder_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     schedule_id INTEGER NOT NULL,

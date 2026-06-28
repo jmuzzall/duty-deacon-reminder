@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const bcryptjs = require('bcryptjs');
 const db = require('../db');
 const mailer = require('../services/mailer');
@@ -128,7 +129,15 @@ router.post('/deacons/add', requireAdmin, (req, res) => {
 
 router.get('/settings', requireAdmin, (req, res) => {
   const settings = db.queryOne('SELECT * FROM settings WHERE id = 1');
-  res.render('settings', { settings, success: req.query.success || null, error: req.query.error || null });
+  const admins = db.queryAll('SELECT id, email, created_at FROM admins ORDER BY created_at ASC');
+  const pendingInvites = db.queryAll(
+    "SELECT id, email, expires_at, created_at FROM admin_invites WHERE used = 0 AND expires_at > datetime('now') ORDER BY created_at DESC"
+  );
+  res.render('settings', {
+    settings, admins, pendingInvites,
+    currentAdminId: req.session.admin.id,
+    success: req.query.success || null, error: req.query.error || null
+  });
 });
 
 router.post('/settings', requireAdmin, (req, res) => {
@@ -176,6 +185,102 @@ router.post('/change-password', requireAdmin, (req, res) => {
   const hash = bcryptjs.hashSync(new_password, 10);
   db.run('UPDATE admins SET password_hash = ? WHERE id = ?', [hash, admin.id]);
   res.redirect('/admin/settings?success=Password changed');
+});
+
+// ── Admin Management ───────────────────────────────────────────────────────
+
+router.post('/invite', requireAdmin, async (req, res) => {
+  const { invite_email } = req.body;
+  if (!invite_email) return res.redirect('/admin/settings?error=Please enter an email address');
+
+  const email = invite_email.trim().toLowerCase();
+
+  const existing = db.queryOne('SELECT id FROM admins WHERE email = ?', [email]);
+  if (existing) return res.redirect('/admin/settings?error=That email is already an administrator');
+
+  const pending = db.queryOne(
+    "SELECT id FROM admin_invites WHERE email = ? AND used = 0 AND expires_at > datetime('now')",
+    [email]
+  );
+  if (pending) return res.redirect('/admin/settings?error=An invite is already pending for that email');
+
+  const token = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+
+  db.run(
+    'INSERT INTO admin_invites (email, token, expires_at, invited_by) VALUES (?, ?, ?, ?)',
+    [email, token, expiresAt, req.session.admin.id]
+  );
+
+  try {
+    await mailer.sendAdminInvite(email, token);
+    res.redirect('/admin/settings?success=Invitation sent to ' + email);
+  } catch (err) {
+    res.redirect('/admin/settings?error=Failed to send invite: ' + encodeURIComponent(err.message));
+  }
+});
+
+router.post('/invite/:id/revoke', requireAdmin, (req, res) => {
+  db.run('DELETE FROM admin_invites WHERE id = ?', [req.params.id]);
+  res.redirect('/admin/settings?success=Invitation revoked');
+});
+
+router.post('/admins/:id/delete', requireAdmin, (req, res) => {
+  const targetId = parseInt(req.params.id);
+  if (targetId === req.session.admin.id) {
+    return res.redirect('/admin/settings?error=You cannot remove yourself');
+  }
+  const adminCount = db.queryOne('SELECT COUNT(*) as count FROM admins').count;
+  if (adminCount <= 1) {
+    return res.redirect('/admin/settings?error=Cannot remove the last administrator');
+  }
+  db.run('DELETE FROM admins WHERE id = ?', [targetId]);
+  res.redirect('/admin/settings?success=Administrator removed');
+});
+
+// ── Accept Invite (public) ─────────────────────────────────────────────────
+
+router.get('/accept-invite/:token', (req, res) => {
+  const invite = db.queryOne(
+    "SELECT * FROM admin_invites WHERE token = ? AND used = 0 AND expires_at > datetime('now')",
+    [req.params.token]
+  );
+  if (!invite) {
+    return res.render('error', { message: 'This invitation link is invalid or has expired.', status: 403 });
+  }
+  res.render('accept-invite', { email: invite.email, token: req.params.token, error: null });
+});
+
+router.post('/accept-invite/:token', (req, res) => {
+  const { password, password_confirm } = req.body;
+  const invite = db.queryOne(
+    "SELECT * FROM admin_invites WHERE token = ? AND used = 0 AND expires_at > datetime('now')",
+    [req.params.token]
+  );
+  if (!invite) {
+    return res.render('error', { message: 'This invitation link is invalid or has expired.', status: 403 });
+  }
+  if (!password || password.length < 6) {
+    return res.render('accept-invite', { email: invite.email, token: req.params.token, error: 'Password must be at least 6 characters' });
+  }
+  if (password !== password_confirm) {
+    return res.render('accept-invite', { email: invite.email, token: req.params.token, error: 'Passwords do not match' });
+  }
+
+  const existing = db.queryOne('SELECT id FROM admins WHERE email = ?', [invite.email]);
+  if (existing) {
+    db.run('UPDATE admin_invites SET used = 1 WHERE id = ?', [invite.id]);
+    return res.render('error', { message: 'This email is already registered as an administrator. Please log in.', status: 409 });
+  }
+
+  const hash = bcryptjs.hashSync(password, 10);
+  db.transaction(() => {
+    db.run('INSERT INTO admins (email, password_hash) VALUES (?, ?)', [invite.email, hash]);
+    db.run('UPDATE admin_invites SET used = 1 WHERE id = ?', [invite.id]);
+  });
+
+  req.session.admin = { id: db.queryOne('SELECT id FROM admins WHERE email = ?', [invite.email]).id, email: invite.email };
+  res.redirect('/admin/dashboard');
 });
 
 module.exports = router;

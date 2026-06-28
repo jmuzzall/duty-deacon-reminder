@@ -168,6 +168,94 @@
       </div>
     </div>
 
+    <!-- Administrators -->
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white fw-bold">
+          <i class="bi bi-people"></i> Administrators
+        </div>
+        <div class="card-body">
+          <div class="table-responsive mb-4">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Email</th>
+                  <th>Added</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% for (const admin of admins) { %>
+                  <tr>
+                    <td>
+                      <i class="bi bi-person-fill me-1 text-muted"></i><%= admin.email %>
+                      <% if (admin.id === currentAdminId) { %>
+                        <span class="badge bg-primary ms-1">You</span>
+                      <% } %>
+                    </td>
+                    <td class="text-muted small"><%= new Date(admin.created_at + 'Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %></td>
+                    <td class="text-end">
+                      <% if (admin.id !== currentAdminId) { %>
+                        <form method="POST" action="/admin/admins/<%= admin.id %>/delete" class="d-inline"
+                          onsubmit="return confirm('Remove this administrator?')">
+                          <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-trash me-1"></i>Remove
+                          </button>
+                        </form>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+
+          <% if (pendingInvites.length > 0) { %>
+            <h6 class="fw-bold text-muted mb-2"><i class="bi bi-hourglass-split me-1"></i>Pending Invitations</h6>
+            <div class="table-responsive mb-4">
+              <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Email</th>
+                    <th>Expires</th>
+                    <th class="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% for (const invite of pendingInvites) { %>
+                    <tr>
+                      <td><i class="bi bi-envelope me-1 text-muted"></i><%= invite.email %></td>
+                      <td class="text-muted small"><%= new Date(invite.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) %></td>
+                      <td class="text-end">
+                        <form method="POST" action="/admin/invite/<%= invite.id %>/revoke" class="d-inline">
+                          <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-x-lg me-1"></i>Revoke
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  <% } %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+
+          <h6 class="fw-bold mb-2"><i class="bi bi-person-plus me-1"></i>Invite New Administrator</h6>
+          <p class="text-muted small">Enter the email address of the person you'd like to invite. They'll receive a magic link to set up their account.</p>
+          <form method="POST" action="/admin/invite" class="row g-2 align-items-end">
+            <div class="col-sm">
+              <input type="email" class="form-control" name="invite_email" placeholder="new-admin@email.com" required>
+            </div>
+            <div class="col-sm-auto">
+              <button type="submit" class="btn btn-gold">
+                <i class="bi bi-send me-1"></i>Send Invite
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
   </div>
 </div>
 
